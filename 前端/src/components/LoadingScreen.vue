@@ -117,7 +117,7 @@ function formatBytes(bytes) {
                 <path d="M20 11a8 8 0 1 0-2.34 5.66" />
                 <path d="M20 4v7h-7" />
               </svg>
-              <span>{{ retrying ? '正在重新加载…' : '重新加载' }}</span>
+              <span>{{ retrying ? '重新加载中…' : '重新加载' }}</span>
             </button>
             <button
               type="button"
@@ -125,7 +125,11 @@ function formatBytes(bytes) {
               :disabled="retrying"
               @click="emit('skip')"
             >
-              直接进入
+              <span>直接进入</span>
+              <svg class="skip-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m13 6 6 6-6 6" />
+              </svg>
             </button>
           </div>
         </Transition>
@@ -313,28 +317,27 @@ function formatBytes(bytes) {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: 46px;
   margin-top: 14px;
 }
 
 .action-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
+  width: 100%;
+  max-width: 272px;
+  gap: 12px;
 }
 
-.skip {
+.action-row > button {
   display: inline-flex;
+  flex: 1 1 0;
   align-items: center;
   justify-content: center;
-  min-height: 38px;
-  padding: 0 20px;
-  border: 0;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #6366f1, #4f46e5 58%, #0ea5e9 135%);
-  color: #fff;
+  gap: 7px;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 13px;
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -342,20 +345,53 @@ function formatBytes(bytes) {
   letter-spacing: 0.04em;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow:
-    0 10px 24px rgba(79, 70, 229, 0.38),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
   transition:
-    filter 0.18s ease,
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
     box-shadow 0.18s ease,
+    filter 0.18s ease,
     transform 0.12s ease;
 }
 
+.action-row > button:disabled {
+  cursor: progress;
+  opacity: 0.78;
+}
+
+.retry {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #dbe4f0;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.retry:hover:not(:disabled) {
+  border-color: rgba(var(--wp-accent-rgb, 99, 102, 241), 0.5);
+  background: rgba(var(--wp-accent-rgb, 99, 102, 241), 0.14);
+  color: #f8fafc;
+}
+
+.retry:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.skip {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(135deg, #6366f1, #4f46e5 58%, #0ea5e9 135%);
+  color: #fff;
+  box-shadow:
+    0 8px 20px rgba(79, 70, 229, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
 .skip:hover:not(:disabled) {
-  filter: brightness(1.08);
+  filter: brightness(1.07);
   transform: translateY(-1px);
   box-shadow:
-    0 14px 28px rgba(79, 70, 229, 0.45),
+    0 12px 24px rgba(79, 70, 229, 0.36),
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
@@ -363,78 +399,19 @@ function formatBytes(bytes) {
   transform: translateY(0) scale(0.98);
 }
 
+.retry:focus-visible,
 .skip:focus-visible {
   outline: none;
   box-shadow:
-    0 0 0 3px rgba(var(--wp-accent-rgb, 99, 102, 241), 0.35),
-    0 10px 24px rgba(79, 70, 229, 0.38);
+    0 0 0 3px rgba(var(--wp-accent-rgb, 99, 102, 241), 0.3),
+    0 8px 20px rgba(0, 0, 0, 0.28);
 }
 
-.skip:disabled {
-  cursor: progress;
-  opacity: 0.82;
-}
-
-.retry {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 0 18px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.07);
-  color: #e2e8f0;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 8px 24px rgba(0, 0, 0, 0.22);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  transition:
-    background 0.18s ease,
-    border-color 0.18s ease,
-    color 0.18s ease,
-    box-shadow 0.18s ease,
-    transform 0.12s ease;
-}
-
-.retry:hover:not(:disabled) {
-  border-color: rgba(var(--wp-accent-rgb, 99, 102, 241), 0.55);
-  background: rgba(var(--wp-accent-rgb, 99, 102, 241), 0.16);
-  color: #f8fafc;
-  box-shadow:
-    0 10px 26px rgba(0, 0, 0, 0.28),
-    0 0 0 3px rgba(var(--wp-accent-rgb, 99, 102, 241), 0.1);
-  transform: translateY(-1px);
-}
-
-.retry:active:not(:disabled) {
-  transform: translateY(0) scale(0.98);
-}
-
-.retry:focus-visible {
-  outline: none;
-  border-color: rgba(var(--wp-accent-rgb, 99, 102, 241), 0.8);
-  box-shadow: 0 0 0 3px rgba(var(--wp-accent-rgb, 99, 102, 241), 0.25);
-}
-
-.retry:disabled {
-  cursor: progress;
-  opacity: 0.82;
-}
-
-.retry-icon {
+.retry-icon,
+.skip-icon {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
