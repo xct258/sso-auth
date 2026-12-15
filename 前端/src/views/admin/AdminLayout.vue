@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import LoadingScreen from '@/components/LoadingScreen.vue'
 import {
   loadWallpaper,
+  skipWallpaper,
   wallpaperFailed,
   wallpaperProgress,
   wallpaperReady,
@@ -61,6 +62,7 @@ async function logout() {
     :failed="wallpaperFailed"
     :timed-out="wallpaperTimedOut"
     @retry="retryWallpaper"
+    @skip="skipWallpaper"
   />
 
   <div v-else class="admin-shell">
