@@ -5,6 +5,7 @@ import LoadingScreen from '@/components/LoadingScreen.vue'
 import SecureInput from '@/components/SecureInput.vue'
 import {
   loadWallpaper,
+  skipWallpaper,
   wallpaperFailed,
   wallpaperProgress,
   wallpaperReady,
@@ -181,6 +182,7 @@ onMounted(boot)
     :failed="wallpaperFailed"
     :timed-out="wallpaperTimedOut"
     @retry="retryWallpaper"
+    @skip="skipWallpaper"
   />
 
   <main

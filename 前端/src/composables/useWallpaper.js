@@ -91,6 +91,16 @@ function fail(attempt) {
   wallpaperProgress.phase = 'failed'
 }
 
+// 跳过壁纸直接进入登录页：作废正在进行的加载，使用纯色背景
+export function skipWallpaper() {
+  seq += 1
+  clearTimeout(timer)
+  wallpaperFailed.value = false
+  wallpaperTimedOut.value = false
+  wallpaperProgress.phase = 'ready'
+  wallpaperReady.value = true
+}
+
 export async function loadWallpaper(url) {
   const attempt = ++seq
   clearTimeout(timer)

@@ -8,7 +8,7 @@ const props = defineProps({
   timedOut: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['retry'])
+const emit = defineEmits(['retry', 'skip'])
 
 const retrying = ref(false)
 
@@ -104,21 +104,30 @@ function formatBytes(bytes) {
 
       <div class="actions">
         <Transition name="retry">
-          <button
-            v-if="failed || timedOut"
-            type="button"
-            class="retry"
-            :class="{ retrying }"
-            :disabled="retrying"
-            :aria-busy="retrying"
-            @click="retry"
-          >
-            <svg class="retry-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M20 11a8 8 0 1 0-2.34 5.66" />
-              <path d="M20 4v7h-7" />
-            </svg>
-            <span>{{ retrying ? '正在重新加载…' : '重新加载' }}</span>
-          </button>
+          <div v-if="failed || timedOut" class="action-row">
+            <button
+              type="button"
+              class="retry"
+              :class="{ retrying }"
+              :disabled="retrying"
+              :aria-busy="retrying"
+              @click="retry"
+            >
+              <svg class="retry-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 11a8 8 0 1 0-2.34 5.66" />
+                <path d="M20 4v7h-7" />
+              </svg>
+              <span>{{ retrying ? '正在重新加载…' : '重新加载' }}</span>
+            </button>
+            <button
+              type="button"
+              class="skip"
+              :disabled="retrying"
+              @click="emit('skip')"
+            >
+              直接进入
+            </button>
+          </div>
         </Transition>
       </div>
     </div>
@@ -306,6 +315,64 @@ function formatBytes(bytes) {
   justify-content: center;
   min-height: 44px;
   margin-top: 14px;
+}
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.skip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #6366f1, #4f46e5 58%, #0ea5e9 135%);
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow:
+    0 10px 24px rgba(79, 70, 229, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition:
+    filter 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.12s ease;
+}
+
+.skip:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow:
+    0 14px 28px rgba(79, 70, 229, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.skip:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.skip:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 3px rgba(var(--wp-accent-rgb, 99, 102, 241), 0.35),
+    0 10px 24px rgba(79, 70, 229, 0.38);
+}
+
+.skip:disabled {
+  cursor: progress;
+  opacity: 0.82;
 }
 
 .retry {
