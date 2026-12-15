@@ -389,14 +389,13 @@ function formatBytes(bytes) {
 
 .skip:hover:not(:disabled) {
   filter: brightness(1.07);
-  transform: translateY(-1px);
   box-shadow:
     0 12px 24px rgba(79, 70, 229, 0.36),
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .skip:active:not(:disabled) {
-  transform: translateY(0) scale(0.98);
+  transform: scale(0.98);
 }
 
 .retry:focus-visible,
@@ -425,13 +424,12 @@ function formatBytes(bytes) {
 
 .retry-enter-active,
 .retry-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity 0.2s ease;
 }
 
 .retry-enter-from,
 .retry-leave-to {
   opacity: 0;
-  transform: translateY(6px) scale(0.96);
 }
 
 @keyframes spin {
