@@ -39,7 +39,6 @@ const serviceForm = reactive({
   slug: '',
   public_url: '',
   password: '',
-  auth_mode: '',
   basic_auth_enabled: false,
   basic_username: '',
   basic_password: '',
@@ -111,7 +110,6 @@ function resetServiceForm() {
     slug: '',
     public_url: '',
     password: '',
-    auth_mode: '',
     basic_auth_enabled: false,
     basic_username: '',
     basic_password: '',
@@ -170,7 +168,6 @@ function openEditService(item) {
     slug: item.slug,
     public_url: item.public_url,
     password: '',
-    auth_mode: item.auth_mode || 'npm',
     basic_auth_enabled: !!item.basic_auth,
     basic_username: item.basic_username || '',
     basic_password: '',
@@ -184,10 +181,6 @@ function openEditService(item) {
 }
 
 async function saveService() {
-  if (!serviceForm.auth_mode) {
-    notify('请选择接入方式：NPM 或业务代码', 'error')
-    return
-  }
   if (authHostWarning.value) {
     notify(authHostWarning.value, 'error')
     return
@@ -200,7 +193,6 @@ async function saveService() {
         body: JSON.stringify({
           name: serviceForm.name,
           public_url: serviceForm.public_url,
-          auth_mode: serviceForm.auth_mode,
           basic_auth_enabled: serviceForm.basic_auth_enabled,
           basic_username: serviceForm.basic_username,
           basic_password: serviceForm.basic_password,
@@ -474,45 +466,6 @@ onMounted(load)
           服务名称
           <input v-model="serviceForm.name" required placeholder="TaskOps" />
         </label>
-        <fieldset class="wide auth-mode-field">
-          <legend>接入方式</legend>
-          <div class="auth-mode-picker">
-            <label
-              :class="[
-                'auth-mode-option',
-                { active: serviceForm.auth_mode === 'npm' },
-              ]"
-            >
-              <input
-                v-model="serviceForm.auth_mode"
-                type="radio"
-                value="npm"
-              />
-              <span class="auth-mode-copy">
-                <strong>NPM 反代</strong>
-                <small>无需改代码，适合 Webtop、opencode 等第三方服务</small>
-              </span>
-              <span class="auth-mode-tag">推荐</span>
-            </label>
-
-            <label
-              :class="[
-                'auth-mode-option',
-                { active: serviceForm.auth_mode === 'middleware' },
-              ]"
-            >
-              <input
-                v-model="serviceForm.auth_mode"
-                type="radio"
-                value="middleware"
-              />
-              <span class="auth-mode-copy">
-                <strong>业务代码</strong>
-                <small>在服务里接入 auth.py，适合自己写的应用</small>
-              </span>
-            </label>
-          </div>
-        </fieldset>
         <label>
           服务 ID
           <input
@@ -539,11 +492,11 @@ onMounted(load)
             autocomplete="new-password"
           />
         </label>
-        <label v-if="serviceForm.auth_mode === 'npm'" class="checkbox wide">
+        <label class="checkbox wide">
           <input v-model="serviceForm.basic_auth_enabled" type="checkbox" />
           上游使用 Basic Auth
         </label>
-        <template v-if="serviceForm.auth_mode === 'npm' && serviceForm.basic_auth_enabled">
+        <template v-if="serviceForm.basic_auth_enabled">
           <label>
             Basic 用户名
             <input
@@ -612,8 +565,7 @@ onMounted(load)
             <div class="min-w-0">
               <h3>{{ item.name }}</h3>
               <p class="admin-sub">
-                {{ item.slug }} ·
-                {{ item.auth_mode === 'middleware' ? '代码' : 'NPM' }}
+                {{ item.slug }} · NPM
                 <span v-if="item.basic_auth"> · Basic</span>
               </p>
             </div>
@@ -699,28 +651,14 @@ onMounted(load)
             关闭
           </button>
         </header>
-        <p class="admin-muted">
-          接入方式：
-          {{ configInfo.mode === 'middleware' ? '业务代码（auth.py）' : 'NPM 反代（无需代码）' }}
-        </p>
-        <template v-if="configInfo.env">
-          <label class="copy-label">
-            服务环境变量
-            <textarea :value="configInfo.env" readonly rows="10"></textarea>
-          </label>
-          <button class="admin-btn ghost" type="button" @click="copy(configInfo.env)">
-            复制环境变量
-          </button>
-        </template>
-        <template v-if="configInfo.nginx">
-          <label class="copy-label">
-            NPM / nginx 配置
-            <textarea :value="configInfo.nginx" readonly rows="16"></textarea>
-          </label>
-          <button class="admin-btn ghost" type="button" @click="copy(configInfo.nginx)">
-            复制 NPM 配置
-          </button>
-        </template>
+        <p class="admin-muted">接入方式：NPM 反代（无需代码）</p>
+        <label class="copy-label">
+          NPM / nginx 配置
+          <textarea :value="configInfo.nginx" readonly rows="16"></textarea>
+        </label>
+        <button class="admin-btn ghost" type="button" @click="copy(configInfo.nginx)">
+          复制 NPM 配置
+        </button>
       </div>
     </div>
     </Transition>

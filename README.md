@@ -44,41 +44,26 @@ Cookie 名:     sso_push / sso_taskops / sso_opencode
 
 服务只读取自己的 Cookie，因此登录态互不影响。
 
-## 两种接入方式
+## 接入方式
 
-| 方式 | 是否改代码 | 适用 |
-| --- | --- | --- |
-| NPM `auth_request` | 不需要 | opencode、Webtop、第三方 Web 服务 |
-| 业务中间件 `auth.py` | 需要 | push-server、TaskOps、自己完全控制源码的服务 |
-
-两种方式最终都是调用 auth-server：
-
-```text
-GET https://auth.xct258.top/api/auth/verify?service=<服务ID>
-```
-
-auth-server 返回 `204` 放行，`401` 拒绝。
-
-### NPM 方式
+统一使用 NPM `auth_request` 接入，不再支持在业务代码里引入中间件。
 
 ```text
 浏览器 → NPM → auth_request → auth-server → NPM → 上游服务
 ```
 
-- 不改业务代码
-- 支持 WebSocket
-- 可以自动注入上游 Basic Auth
-- 适合不能改代码的服务
-
-### 业务中间件方式
+每个受保护请求由 NPM 携带浏览器 Cookie 调用 auth-server：
 
 ```text
-浏览器 → 业务服务 → auth-server 验签 → 业务响应
+GET https://auth.xct258.top/api/auth/verify?service=<服务ID>
 ```
 
-- 可以区分页面 302 和 API 401
-- 可以自定义公开路径
-- 适合自己写的 FastAPI / Vue 应用
+auth-server 返回 `204` 放行，`401` 拒绝（NPM 可据此跳转统一登录页）。
+
+- 不需要改业务代码
+- 支持 WebSocket
+- 可以自动注入上游 Basic Auth
+- 需要放行的公开路径（静态资源、回调接口等）在 NPM 配置里用单独的 `location` 关闭 `auth_request`；需要返回 401 而不是 302 的 API 路径也可以单独定义 `location`
 
 ## 快速部署
 
@@ -202,11 +187,11 @@ auth.xct258.top
 ### 服务
 
 - 添加 / 编辑 / 停用 / 删除服务（表单使用弹窗）
-- 添加服务时必须选择接入方式：NPM 反代或业务代码
+- 服务统一使用 NPM 反代接入
 - 自动生成独立密码、Cookie
 - 重置密码
 - 强制下线（递增 Token 版本）
-- 查看 / 复制 `.env` 和 NPM 配置
+- 查看 / 复制 NPM 配置
 - 查看当前密码
 - 可选「上游使用 Basic Auth」：填写用户名/密码后，生成的 NPM 配置会自动注入 `Authorization: Basic ...`
 - 查看最近登录时间
@@ -223,7 +208,6 @@ auth.xct258.top
 所属域名:   xct258
 服务名称:   TaskOps
 服务 ID:    taskops
-接入方式:   NPM 反代 / 业务代码
 公开地址:   https://2-cfyx.o1-1.xct258.top
 登录密码:   留空自动生成
 会话天数:   7
@@ -236,65 +220,11 @@ auth.xct258.top
 Cookie 名：sso_taskops
 ```
 
-接入方式决定「配置」弹窗里生成什么：
+### 2. 把生成的 NPM 配置粘贴到 Proxy Host
 
-| 接入方式 | 生成内容 |
-| --- | --- |
-| NPM 反代 | Nginx `auth_request` 配置 |
-| 业务代码 | 业务服务 `.env` |
+管理后台服务卡片点「配置」复制生成的 NPM / nginx 配置，粘贴到 NPM 对应 Proxy Host 的 **Advanced → Custom Nginx Configuration**，保存并应用。
 
-### 2. 复制鉴权模板
-
-完整模板在 [`examples/sso-service/`](examples/sso-service/)：
-
-```bash
-cp examples/sso-service/auth.py 新服务/auth.py
-cp examples/sso-service/frontend-auth.js 新服务/前端/src/auth.js
-```
-
-`auth.py` 默认放行：
-
-```text
-/api/auth/status
-/api/auth/logout
-/api/health
-/assets/*
-/favicon.ico
-/favicon.svg
-```
-
-按服务补充：
-
-```python
-# Webhook / 回调等公开接口
-PUBLIC_API_PATHS = {"/api/webhook"}
-
-# 未登录返回 401 而不是 302 的路径
-API_PATHS = set()
-API_PREFIXES = ("/api/",)
-```
-
-### 3. 注册中间件
-
-```python
-import auth
-
-app.add_middleware(auth.AuthMiddleware)
-app.include_router(auth.router)
-```
-
-行为：
-
-| 请求 | 未登录时 |
-| --- | --- |
-| 页面 | `302` 到 `/login?service=taskops&next=...` |
-| `/api/*` | `401 {"detail":"未登录或登录已过期"}` |
-| `/api/health` | 放行 |
-| `/assets/*` | 放行 |
-
-### 4. NPM 无代码接入
-
-如果服务不方便改代码，可以让 NPM 做 `auth_request`：
+生成的配置核心是 `auth_request`：
 
 ```nginx
 # 禁用 PWA Service Worker 页面壳缓存：导航始终走网络，由 auth_request 做 SSO 校验
@@ -334,7 +264,22 @@ location @sso_login {
 }
 ```
 
-管理后台「配置」生成的 NPM 配置已自动包含上面这段 Service Worker 处理，新服务直接复制粘贴即可。它的作用是：PWA 的 Service Worker 不会再拦截页面导航、返回缓存的 `index.html`，因此 Cookie 过期后刷新页面会正常 302 到统一登录页，不会卡在“连不上服务器”又必须开无痕浏览器的状态。业务代码接入若前端是 PWA，也请让导航请求走网络（不要把 HTML 放进 SW 预缓存）。
+管理后台「配置」生成的 NPM 配置已自动包含上面这段 Service Worker 处理，新服务直接复制粘贴即可。它的作用是：PWA 的 Service Worker 不会再拦截页面导航、返回缓存的 `index.html`，因此 Cookie 过期后刷新页面会正常 302 到统一登录页，不会卡在“连不上服务器”又必须开无痕浏览器的状态。
+
+未登录时，`location /` 下的请求会被 302 到统一登录页。如果服务需要更细的未登录行为（例如 `/api/*` 返回 `401`、静态资源和健康检查等公开路径放行），可以在 NPM 的 Custom Nginx Configuration 里为这些路径单独写 `location`：
+
+```nginx
+# 公开路径：不加 auth_request
+location ^~ /assets/ {
+    include conf.d/include/proxy.conf;
+}
+
+# 接口：未登录返回 401，不跳登录页
+location ^~ /api/ {
+    auth_request /_sso_auth;
+    include conf.d/include/proxy.conf;
+}
+```
 
 带自己 Basic Auth 的服务（例如 opencode、Webtop），在管理界面勾选「上游使用 Basic Auth」，生成的配置会自动带上：
 
@@ -346,7 +291,7 @@ Basic 密码同样用主密钥加密保存，不会出现在服务列表接口�
 
 ## 验签方式
 
-所有服务统一走 auth-server 集中验签。业务服务不保存 `SERVICE_SECRET`，每个受保护请求带着 Cookie 调用：
+所有服务统一走 NPM `auth_request` 调 auth-server 集中验签，业务服务不保存 `SERVICE_SECRET`。每个受保护请求由 NPM 带着 Cookie 调用：
 
 ```text
 GET https://auth.xct258.top/api/auth/verify?service=<服务ID>
@@ -354,18 +299,7 @@ GET https://auth.xct258.top/api/auth/verify?service=<服务ID>
 
 auth-server 返回 `204` 放行，`401` 拒绝。
 
-服务只需要：
-
-```dotenv
-SERVICE_ID=taskops
-SSO_COOKIE_NAME=sso_taskops
-SSO_LOGIN_URL=https://auth.xct258.top/login
-SSO_VERIFY_URL=https://auth.xct258.top/api/auth/verify
-```
-
-当前 `push-server`、`web-TaskOps` 使用业务中间件方式；opencode、Webtop 这类第三方服务使用 NPM `auth_request`。
-
-代价：每个受保护请求多一次 auth-server 调用；auth-server 不可用时，这些服务会拒绝登录。
+代价：每个受保护请求多一次 auth-server 调用；auth-server 不可用时，所有服务都会拒绝访问。
 
 ## Token 与 Cookie
 
@@ -458,7 +392,7 @@ proxy_ssl_server_name on;
 proxy_set_header Host auth.xct258.top;
 ```
 
-注意：如果 NPM 自己就负责 `auth.xct258.top`，这条路径会绕 Cloudflare 再回到自己，延迟会变大。实际部署后如果出现 502、403 或明显变慢，可以把 NPM 这一处单独改回内网地址，业务服务的 `SSO_VERIFY_URL` 继续使用公网 HTTPS。
+注意：如果 NPM 自己就负责 `auth.xct258.top`，这条路径会绕 Cloudflare 再回到自己，延迟会变大。实际部署后如果出现 502、403 或明显变慢，可以把 NPM 这一处单独改回内网地址，其余位置继续使用公网 HTTPS。
 
 ## 安全说明
 
@@ -511,7 +445,7 @@ curl -i -b /tmp/sso.jar \
 | `GET` | `/api/auth/service/slug` | 服务启用状态 / Token 版本 |
 | `POST` | `/api/admin/login` | 管理员登录，只需要密码 |
 | `GET` | `/api/admin/services` | 服务列表 |
-| `GET` | `/api/admin/services/{id}/config` | 生成 `.env` 和 NPM 配置 |
+| `GET` | `/api/admin/services/{id}/config` | 生成 NPM 配置 |
 | `GET` | `/api/admin/services/{id}/password` | 查看当前服务密码 |
 | `POST` | `/api/admin/services/{id}/reset-password` | 重置服务密码 |
 | `POST` | `/api/admin/services/{id}/revoke` | 强制下线 |
@@ -589,8 +523,8 @@ proxy_set_header Host auth.xct258.top;
 
 ### 下线后还能访问
 
-1. 确认业务服务用的是最新代码和 `SSO_VERIFY_URL`
-2. 确认 auth-server 可以从业务服务访问
+1. 确认 NPM 的 `auth_request` 配置和 verify 地址正确
+2. 确认 auth-server 可以从 NPM 访问
 3. 确认管理后台点的是对应服务，不是别的服务
 
 ### 管理后台密码忘了
@@ -615,7 +549,7 @@ cat /data/initial_admin_password.txt
 
 ### auth-server 挂了
 
-集中验签模式下，所有业务服务都会拒绝登录或返回 401。
+集中验签模式下，所有接入服务都会被 NPM 拒绝访问（401 或跳登录页）。
 
 这是集中验签的代价。需要保证 auth-server 的可用性：
 
@@ -656,7 +590,7 @@ cat /data/initial_admin_password.txt
 1. 备份旧 `.env`
 2. 部署新版本，初始化数据库和管理员
 3. 登录 `/admin`，创建域名和服务
-4. 为每个服务复制新的 `.env`，更新业务中间件
-5. 逐个重启业务服务，用户重新登录
+4. 为每个服务复制新的 NPM 配置，粘贴到对应 NPM Proxy Host
+5. 重新应用 NPM 配置（或 reload），用户重新登录
 
 全部迁移完成后，旧环境变量可以删除。

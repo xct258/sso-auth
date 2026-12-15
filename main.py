@@ -333,6 +333,8 @@ def init_db() -> None:
             conn.execute(
                 "ALTER TABLE services ADD COLUMN auth_mode TEXT NOT NULL DEFAULT 'npm'"
             )
+        # 统一使用 NPM 反代接入，历史业务代码接入记录全部迁移为 npm
+        conn.execute("UPDATE services SET auth_mode = 'npm' WHERE auth_mode <> 'npm'")
 
         if not conn.execute("SELECT 1 FROM domains LIMIT 1").fetchone():
             domain_name = os.environ.get("AUTH_DOMAIN_NAME", "xct258")
@@ -1217,9 +1219,8 @@ def create_service(payload: ServiceCreatePayload, request: Request):
             detail="服务 ID 只能包含小写字母、数字、-、_，长度 2-41",
         )
     name = payload.name.strip() or slug
-    auth_mode = payload.auth_mode.strip().lower()
-    if auth_mode not in ("npm", "middleware"):
-        raise HTTPException(status_code=400, detail="请选择接入方式：NPM 或业务代码")
+    # 统一使用 NPM 反代接入，不再支持业务代码接入
+    auth_mode = "npm"
     with db_conn() as conn:
         domain = conn.execute(
             "SELECT * FROM domains WHERE id = ?", (payload.domain_id,)
@@ -1302,9 +1303,8 @@ def update_service(
         raise HTTPException(
             status_code=400, detail="登录中心自己的域名不能作为服务公开地址"
         )
-    auth_mode = payload.auth_mode.strip().lower() or current["auth_mode"]
-    if auth_mode not in ("npm", "middleware"):
-        raise HTTPException(status_code=400, detail="请选择接入方式：NPM 或业务代码")
+    # 统一使用 NPM 反代接入，不再支持业务代码接入
+    auth_mode = "npm"
     basic_user = payload.basic_username.strip()
     basic_enc = ""
     if payload.basic_auth_enabled:
@@ -1428,19 +1428,6 @@ def service_config(service_id: int, request: Request):
     require_admin(request)
     service = service_row(service_id)
     login_url = f"https://{service['auth_host']}/login"
-    suffix = service["allowed_suffix"] or service["cookie_domain"]
-    env = "\n".join(
-        [
-            "AUTH_ENABLED=true",
-            f"SERVICE_ID={service['slug']}",
-            f"SSO_LOGIN_URL={login_url}",
-            f"SSO_COOKIE_NAME={service['cookie_name']}",
-            f"SSO_COOKIE_DOMAIN={service['cookie_domain']}",
-            f"SSO_ALLOWED_REDIRECT_SUFFIX={suffix}",
-            f"SSO_VERIFY_URL=https://{service['auth_host']}/api/auth/verify",
-            "",
-        ]
-    )
     basic_header = ""
     if service["basic_username"] and service["basic_password_enc"]:
         basic_password = decrypt_password(service["basic_password_enc"])
@@ -1480,12 +1467,7 @@ location @sso_login {{
     return 302 {login_url}?service={service['slug']}&next=https://$host$request_uri;
 }}
 """
-    mode = service["auth_mode"] if service["auth_mode"] in ("npm", "middleware") else "npm"
-    if mode == "npm":
-        env = ""
-    else:
-        nginx = ""
-    return {"mode": mode, "env": env, "nginx": nginx}
+    return {"mode": "npm", "env": "", "nginx": nginx}
 
 
 @app.get("/api/admin/overview")
