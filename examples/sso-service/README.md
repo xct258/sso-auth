@@ -134,6 +134,13 @@ auth-server 每次都会检查：
 ## 6. NPM 无代码接入
 
 ```nginx
+# 禁用 PWA Service Worker 页面壳缓存：导航始终走网络，由 auth_request 做 SSO 校验
+location ~* ^/(?:.+/)?(?:sw|service-worker|serviceworker|registerSW|workbox|ngsw-worker)(?:[.-][^/]*)?\.js$ {
+    default_type application/javascript;
+    add_header Cache-Control "no-store" always;
+    return 200 'self.addEventListener("install",()=>{self.skipWaiting()});self.addEventListener("activate",e=>{e.waitUntil((async()=>{for(const k of await caches.keys())await caches.delete(k);await self.clients.claim()})())});';
+}
+
 location = /_sso_auth {
     internal;
     proxy_pass https://auth.xct258.top/api/auth/verify?service=taskops;
@@ -186,3 +193,4 @@ curl -i -b /tmp/sso.jar http://127.0.0.1:9000/api/private
 - 服务统一使用 `https://auth.xct258.top/api/auth/verify`；NPM 的 `auth_request` 也使用公网 HTTPS。如果同机部署出现延迟或 502，可把 NPM 这一处单独改回内网地址。
 - 生产必须 HTTPS，并让 NPM 传 `X-Forwarded-Proto: https`。
 - Cookie 是 HttpOnly，前端读不到，登录状态只看 `/api/auth/status`。
+- 如果前端是 PWA / 用了 Service Worker：不要用 SW 预缓存 HTML 导航，否则 Cookie 过期后浏览器会直接从缓存渲染应用壳、不经过登录校验。用 NPM 接入时使用上面第一段 `location` 把 SW 脚本替换为自注销版本；用业务代码接入时请让导航请求走网络。

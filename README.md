@@ -297,6 +297,13 @@ app.include_router(auth.router)
 如果服务不方便改代码，可以让 NPM 做 `auth_request`：
 
 ```nginx
+# 禁用 PWA Service Worker 页面壳缓存：导航始终走网络，由 auth_request 做 SSO 校验
+location ~* ^/(?:.+/)?(?:sw|service-worker|serviceworker|registerSW|workbox|ngsw-worker)(?:[.-][^/]*)?\.js$ {
+    default_type application/javascript;
+    add_header Cache-Control "no-store" always;
+    return 200 'self.addEventListener("install",()=>{self.skipWaiting()});self.addEventListener("activate",e=>{e.waitUntil((async()=>{for(const k of await caches.keys())await caches.delete(k);await self.clients.claim()})())});';
+}
+
 location = /_sso_auth {
     internal;
     proxy_pass https://auth.xct258.top/api/auth/verify?service=taskops;
@@ -326,6 +333,8 @@ location @sso_login {
     return 302 https://auth.xct258.top/login?service=taskops&next=https://$host$request_uri;
 }
 ```
+
+管理后台「配置」生成的 NPM 配置已自动包含上面这段 Service Worker 处理，新服务直接复制粘贴即可。它的作用是：PWA 的 Service Worker 不会再拦截页面导航、返回缓存的 `index.html`，因此 Cookie 过期后刷新页面会正常 302 到统一登录页，不会卡在“连不上服务器”又必须开无痕浏览器的状态。业务代码接入若前端是 PWA，也请让导航请求走网络（不要把 HTML 放进 SW 预缓存）。
 
 带自己 Basic Auth 的服务（例如 opencode、Webtop），在管理界面勾选「上游使用 Basic Auth」，生成的配置会自动带上：
 

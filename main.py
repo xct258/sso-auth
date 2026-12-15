@@ -1449,7 +1449,14 @@ def service_config(service_id: int, request: Request):
                 f"{service['basic_username']}:{basic_password}".encode("utf-8")
             ).decode("ascii")
             basic_header = f'    proxy_set_header Authorization "Basic {token}";\n'
-    nginx = f"""location = /_sso_auth {{
+    nginx = f"""# 禁用 PWA Service Worker 页面壳缓存：导航始终走网络，由 auth_request 做 SSO 校验
+location ~* ^/(?:.+/)?(?:sw|service-worker|serviceworker|registerSW|workbox|ngsw-worker)(?:[.-][^/]*)?\\.js$ {{
+    default_type application/javascript;
+    add_header Cache-Control "no-store" always;
+    return 200 'self.addEventListener("install",()=>{{self.skipWaiting()}});self.addEventListener("activate",e=>{{e.waitUntil((async()=>{{for(const k of await caches.keys())await caches.delete(k);await self.clients.claim()}})())}});';
+}}
+
+location = /_sso_auth {{
     internal;
     proxy_pass https://{service['auth_host']}/api/auth/verify?service={service['slug']};
     proxy_ssl_server_name on;
