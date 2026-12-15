@@ -31,7 +31,7 @@ const percent = computed(() => props.progress.percent)
 
 const phaseText = computed(() => {
   if (props.failed) return '壁纸加载失败，请重新加载'
-  if (props.timedOut) return '壁纸加载较慢，仍在继续…'
+  if (props.timedOut) return '壁纸加载较慢，可点击重新加载重试'
   if (props.progress.phase === 'decoding') return '正在解码图片…'
   return props.progress.known ? '正在下载壁纸…' : '正在加载壁纸…'
 })

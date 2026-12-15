@@ -1,6 +1,6 @@
 import { reactive, ref } from 'vue'
 
-const TIMEOUT_MS = 8000
+const TIMEOUT_MS = 20000
 const DEFAULT_ACCENT = '#6366f1'
 const DEFAULT_ACCENT_RGB = '99, 102, 241'
 
