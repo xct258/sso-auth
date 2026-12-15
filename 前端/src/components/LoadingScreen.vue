@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 const props = defineProps({
   progress: { type: Object, required: true },
@@ -8,7 +8,23 @@ const props = defineProps({
   timedOut: { type: Boolean, default: false },
 })
 
-defineEmits(['retry'])
+const emit = defineEmits(['retry'])
+
+const retrying = ref(false)
+
+function retry() {
+  if (retrying.value) return
+  retrying.value = true
+  emit('retry')
+}
+
+// 父组件开始重新加载（timedOut / failed 被清掉）后恢复按钮状态
+watch(
+  () => props.failed || props.timedOut,
+  (show) => {
+    if (!show) retrying.value = false
+  },
+)
 
 const barKnown = computed(() => props.progress.known)
 const percent = computed(() => props.progress.percent)
@@ -87,14 +103,23 @@ function formatBytes(bytes) {
       <p class="size">{{ sizeText }}</p>
 
       <div class="actions">
-        <button
-          type="button"
-          class="retry"
-          :class="{ invisible: !(failed || timedOut) }"
-          @click="$emit('retry')"
-        >
-          重新加载
-        </button>
+        <Transition name="retry">
+          <button
+            v-if="failed || timedOut"
+            type="button"
+            class="retry"
+            :class="{ retrying }"
+            :disabled="retrying"
+            :aria-busy="retrying"
+            @click="retry"
+          >
+            <svg class="retry-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 11a8 8 0 1 0-2.34 5.66" />
+              <path d="M20 4v7h-7" />
+            </svg>
+            <span>{{ retrying ? '正在重新加载…' : '重新加载' }}</span>
+          </button>
+        </Transition>
       </div>
     </div>
   </div>
@@ -277,30 +302,92 @@ function formatBytes(bytes) {
 
 .actions {
   display: flex;
+  align-items: center;
   justify-content: center;
-  height: 48px;
-  margin-top: 12px;
+  min-height: 44px;
+  margin-top: 14px;
 }
 
 .retry {
-  padding: 8px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.06);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
   color: #e2e8f0;
-  font-size: 12px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 8px 24px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.12s ease;
 }
 
-.retry.invisible {
-  visibility: hidden;
-  pointer-events: none;
+.retry:hover:not(:disabled) {
+  border-color: rgba(var(--wp-accent-rgb, 99, 102, 241), 0.55);
+  background: rgba(var(--wp-accent-rgb, 99, 102, 241), 0.16);
+  color: #f8fafc;
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.28),
+    0 0 0 3px rgba(var(--wp-accent-rgb, 99, 102, 241), 0.1);
+  transform: translateY(-1px);
 }
 
-.retry:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.2);
+.retry:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.retry:focus-visible {
+  outline: none;
+  border-color: rgba(var(--wp-accent-rgb, 99, 102, 241), 0.8);
+  box-shadow: 0 0 0 3px rgba(var(--wp-accent-rgb, 99, 102, 241), 0.25);
+}
+
+.retry:disabled {
+  cursor: progress;
+  opacity: 0.82;
+}
+
+.retry-icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.retry.retrying .retry-icon {
+  animation: spin 0.9s linear infinite;
+}
+
+.retry-enter-active,
+.retry-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.retry-enter-from,
+.retry-leave-to {
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
 }
 
 @keyframes spin {
