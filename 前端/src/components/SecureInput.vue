@@ -32,6 +32,11 @@ const hasSelection = computed(() => selEnd.value > selStart.value)
 const showCaret = computed(() => (isFinePointer ? displayFocused.value : keypadOpen.value))
 let resizeObserver = null
 let lastTapAt = 0
+let editedSinceOpen = false
+
+function markEdited() {
+  if (keypadOpen.value) editedSinceOpen = true
+}
 
 const displayChars = computed(() => props.modelValue.split(''))
 
@@ -70,6 +75,7 @@ function selectAll() {
 }
 
 function replaceSelection(text) {
+  markEdited()
   const start = selStart.value
   const end = selEnd.value
   value.value = value.value.slice(0, start) + text + value.value.slice(end)
@@ -89,6 +95,7 @@ function press(key) {
     return
   }
 
+  markEdited()
   value.value =
     value.value.slice(0, caretIndex.value) + char + value.value.slice(caretIndex.value)
   caretIndex.value += char.length
@@ -103,6 +110,7 @@ function backspace() {
     return
   }
   if (caretIndex.value <= 0) return
+  markEdited()
   value.value =
     value.value.slice(0, caretIndex.value - 1) + value.value.slice(caretIndex.value)
   caretIndex.value -= 1
@@ -115,6 +123,7 @@ function deleteForward() {
     return
   }
   if (caretIndex.value >= value.value.length) return
+  markEdited()
   value.value =
     value.value.slice(0, caretIndex.value) + value.value.slice(caretIndex.value + 1)
   emit('change')
@@ -166,6 +175,7 @@ function insertText(text) {
     replaceSelection(clean)
     return
   }
+  markEdited()
   value.value =
     value.value.slice(0, caretIndex.value) + clean + value.value.slice(caretIndex.value)
   caretIndex.value += clean.length
@@ -279,7 +289,12 @@ function onDocumentPointerDown(event) {
   if (!keypadOpen.value) return
   if (keypadRef.value?.contains(event.target)) return
   if (displayRef.value?.contains(event.target)) return
+  const shouldSubmit = editedSinceOpen && value.value.length > 0
   keypadOpen.value = false
+  if (shouldSubmit) {
+    // 移动端关闭自定义键盘时，如果已经输入了密码，直接自动登录
+    nextTick(() => emit('submit'))
+  }
 }
 
 function remeasureKeyboard() {
@@ -314,6 +329,7 @@ watch(
 
 watch(keypadOpen, async (open) => {
   if (open) {
+    editedSinceOpen = false
     document.addEventListener('pointerdown', onDocumentPointerDown, true)
     window.addEventListener('resize', remeasureKeyboard)
   } else {
